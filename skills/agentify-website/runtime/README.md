@@ -90,6 +90,8 @@ Edited files. Each one has a line near its top saying that it was changed:
   interleave. For a publisher-funded router
   it sends no key, and shows that router's plain-text refusal as written, keeping the
   HTTP status in the trace (see "Publisher-funded router" below).
+  A tool call streamed with no arguments goes back to the model with `"{}"`, not an
+  empty string, which a provider can reject as malformed JSON.
 - `model.js` adds `isPublishedModel`, the panel's model check. It ignores a `models/`
   prefix on the provider's list entries, as Google's list has.
 - `engine.js`, `ui.js` and `in-use-line.js` also support a publisher-funded router; see
