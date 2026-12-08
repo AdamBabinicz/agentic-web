@@ -142,11 +142,20 @@ export class Engine {
 
   // Ask the user to approve contacting another hosted network. Remembers
   // "always" per origin; defaults to allow when no UI hook is attached (headless).
-  async requestConsent(info) {
+  // The time a card is open is the visitor's, not the agents': it moves the
+  // message's deadline on by as long. Cards are shown one at a time, so time
+  // on two cards is never counted twice.
+  async requestConsent(info, composition = null) {
     const decide = async () => {
       if (this.consent.get(info.peerOrigin) === "always") return "allow";
       if (typeof this.onConsent !== "function") return "allow";
-      const decision = await this.onConsent(info);
+      const shownAt = Date.now();
+      let decision;
+      try {
+        decision = await this.onConsent(info);
+      } finally {
+        if (Number.isFinite(composition?.deadline)) composition.deadline += Date.now() - shownAt;
+      }
       if (decision === "always") { this.consent.set(info.peerOrigin, "always"); return "allow"; }
       return decision || "allow";
     };
@@ -382,7 +391,7 @@ export class Engine {
       resolveRemote: (ref, callChain, parentSpan) => self.resolveRemote(ref, callChain || chain, parentSpan, manifest),
       resolveMcp: (ref, parentSpan) => self.resolveMcp(ref, parentSpan, slyData, manifest),
       resolveLink: (ref, parentSpan) => self.resolveLink(ref, network, base, parentSpan),
-      requestConsent: (info) => self.requestConsent(info),
+      requestConsent: (info) => self.requestConsent(info, composition),
       confirmWebsiteActions: (items) => self.onActionConfirm(items),
       // LangChain.js AgentRunner intrinsic (neuro-san-web owns the loop)
       // The bundled LangChain runner expects an HTTP OpenAI-compatible endpoint.

@@ -39,11 +39,14 @@ Edited files. Each one has a line near its top saying that it was changed:
   partner's origin. Writes run in the partner's own window, where the visitor confirms
   them, so this page does not ask as well. A partner that shares none gets no note
   telling it to report a missing integration. It also adds a `render_cruse` tool for forms and tables
-  in the chat. It stops a partner agent at the step limit `engine.js` passes.
+  in the chat. It stops a partner agent at the step limit `engine.js` passes. It checks a
+  partner call's limits before the consent card, so the visitor is never asked about a
+  call that would be skipped, and a call the visitor declines does not count.
 - `engine.js` passes the page's confirmation dialog to `runner.js`. It also runs a partner
   network on the visitor's model or, when the visitor picked none, on this site's
   front-agent model, and passes this site's step limit, so a partner network cannot choose
-  what the visitor pays for.
+  what the visitor pays for. Time the visitor spends on a consent card does not count
+  against the message's 90 seconds.
 - `cruse.js` accepts CRUSE replies without code fences and merges forms from several
   agents into one. It also tells agents about the `render_cruse` tool.
 - `ui.js` shows a time picker for `format: "time"` fields and option labels from
@@ -56,7 +59,9 @@ Edited files. Each one has a line near its top saying that it was changed:
   with the other providers. For an otari.ai key it links to the keys page on
   otari.ai.
   The Google AI Studio model is `models/gemini-3.8-flash`, the name Google's model
-  list uses, so the panel's model check accepts it. The panel also has a Connect with
+  list uses. The panel's model check ignores that prefix on the list (`model.js`), so
+  `gemini-3.8-flash` passes too. A Google key may start with `AIza` or with `AQ.`, the
+  format AI Studio now creates. The panel also has a Connect with
   OpenRouter button and recognizes OpenRouter keys, which start with `sk-or-`. Where the
   button cannot work, OpenRouter is listed with the other providers instead. For an
   OpenRouter key it links to the key's page on OpenRouter. The panel's first line says
@@ -78,12 +83,17 @@ Edited files. Each one has a line near its top saying that it was changed:
   OpenRouter or Otari sign-in before it reads the saved setup.
 - `llm.js` keeps Gemini's thought signature (`extra_content`) on each streamed tool call,
   so it goes back to the model on the next step. Gemini 3 refuses that step without it.
-  Gemini also streams each tool call whole and without an `index`, so a new call id
-  starts a new call instead of joining the one before it. For a publisher-funded router
+  It keeps two tool calls in one step apart when they come with no `index` (Gemini, whose
+  ids may be empty), with `index: null`, or all with index 0 (LiteLLM, MLflow, older
+  Ollama). A new call id, or with no index a second function name, starts a new call. A
+  piece with an id already seen joins that call, even when pieces of two calls
+  interleave. For a publisher-funded router
   it sends no key, and shows that router's plain-text refusal as written, keeping the
   HTTP status in the trace (see "Publisher-funded router" below).
   A tool call streamed with no arguments goes back to the model with `"{}"`, not an
   empty string, which a provider can reject as malformed JSON.
+- `model.js` adds `isPublishedModel`, the panel's model check. It ignores a `models/`
+  prefix on the provider's list entries, as Google's list has.
 - `engine.js`, `ui.js` and `in-use-line.js` also support a publisher-funded router; see
   below.
 - `ui.js`, `cruse-render.js`, `discovered-actions.js`, `form-actions.js` and `sandbox.js`

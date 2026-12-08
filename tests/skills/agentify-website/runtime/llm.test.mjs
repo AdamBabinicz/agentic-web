@@ -361,6 +361,165 @@ class LlmClientTest {
   }
 
   /**
+   * The first call's arguments in the tests of other stream shapes.
+   */
+  static ARGS_A = "{\"request\":\"ask agent_a\"}";
+
+  /**
+   * The second call's arguments in the tests of other stream shapes.
+   */
+  static ARGS_B = "{\"request\":\"ask agent_b\"}";
+
+  /**
+   * Return one tool-call piece. A field given as undefined is left out.
+   *
+   * :param index: The call's number, null, or undefined to leave it out.
+   * :param id: The call's id, or undefined to leave it out.
+   * :param name: The function name, or undefined to leave it out.
+   * :param args: The text to add to the call's arguments.
+   * :param extraContent: The extra field Gemini signs a call with, or undefined.
+   * :return: The piece.
+   */
+  static piece(index, id, name, args, extraContent) {
+    const fn = {arguments: args};
+    if (name !== undefined) {
+      fn.name = name;
+    }
+    const piece = {function: fn};
+    if (index !== undefined) {
+      piece.index = index;
+    }
+    if (id !== undefined) {
+      piece.id = id;
+    }
+    if (extraContent !== undefined) {
+      piece.extra_content = extraContent;
+    }
+    return piece;
+  }
+
+  /**
+   * Run one step whose stream has one piece per chunk, and return each call it builds
+   * as [id, name, arguments, extra_content].
+   *
+   * :param pieces: The tool-call pieces, in order.
+   * :return: The calls.
+   */
+  static async callsFrom(pieces) {
+    const deltas = [];
+    for (const piece of pieces) {
+      deltas.push({tool_calls: [piece]});
+    }
+    const run = await LlmClientTest.run([LlmClientTest.stream(deltas, "tool_calls")]);
+    const calls = [];
+    for (const call of run.result.toolCalls) {
+      calls.push([call.id, call.function.name, call.function.arguments, call.extra_content]);
+    }
+    return calls;
+  }
+
+  /**
+   * Some routers (LiteLLM, MLflow, older Ollama) number every call 0. A new id starts a
+   * new call.
+   */
+  static async testEveryCallIndexZero() {
+    const calls = await LlmClientTest.callsFrom([
+      LlmClientTest.piece(0, "call_a", "agent_a", LlmClientTest.ARGS_A),
+      LlmClientTest.piece(0, "call_b", "agent_b", LlmClientTest.ARGS_B),
+    ]);
+    assert.deepEqual(calls, [
+      ["call_a", "agent_a", LlmClientTest.ARGS_A, undefined],
+      ["call_b", "agent_b", LlmClientTest.ARGS_B, undefined],
+    ]);
+  }
+
+  /**
+   * Two calls with index null stay two calls.
+   */
+  static async testIndexNull() {
+    const calls = await LlmClientTest.callsFrom([
+      LlmClientTest.piece(null, "call_a", "agent_a", LlmClientTest.ARGS_A),
+      LlmClientTest.piece(null, "call_b", "agent_b", LlmClientTest.ARGS_B),
+    ]);
+    assert.deepEqual(calls, [
+      ["call_a", "agent_a", LlmClientTest.ARGS_A, undefined],
+      ["call_b", "agent_b", LlmClientTest.ARGS_B, undefined],
+    ]);
+  }
+
+  /**
+   * Two Gemini calls with no index and an empty or missing id, the first split across
+   * chunks. The second function name starts the second call, and each keeps its own
+   * arguments and signature.
+   */
+  static async testCallsWithoutIds() {
+    const signedA = {
+      google: {
+        thought_signature: "fake-signature-a",
+      },
+    };
+    const signedB = {
+      google: {
+        thought_signature: "fake-signature-b",
+      },
+    };
+    for (const id of ["", undefined]) {
+      const calls = await LlmClientTest.callsFrom([
+        LlmClientTest.piece(undefined, id, "agent_a", LlmClientTest.ARGS_A.slice(0, 10), signedA),
+        LlmClientTest.piece(undefined, undefined, undefined, LlmClientTest.ARGS_A.slice(10), undefined),
+        LlmClientTest.piece(undefined, id, "agent_b", LlmClientTest.ARGS_B, signedB),
+      ]);
+      assert.deepEqual(calls, [
+        [id, "agent_a", LlmClientTest.ARGS_A, signedA],
+        [id, "agent_b", LlmClientTest.ARGS_B, signedB],
+      ], `id ${JSON.stringify(id)}`);
+    }
+  }
+
+  /**
+   * Pieces of two calls that interleave as ids a, b, a stay two calls, whether every
+   * piece has index 0 or no index.
+   */
+  static async testInterleavedPieces() {
+    for (const index of [0, undefined]) {
+      const calls = await LlmClientTest.callsFrom([
+        LlmClientTest.piece(index, "call_a", "agent_a", LlmClientTest.ARGS_A.slice(0, 10)),
+        LlmClientTest.piece(index, "call_b", "agent_b", LlmClientTest.ARGS_B),
+        LlmClientTest.piece(index, "call_a", undefined, LlmClientTest.ARGS_A.slice(10)),
+      ]);
+      assert.deepEqual(calls, [
+        ["call_a", "agent_a", LlmClientTest.ARGS_A, undefined],
+        ["call_b", "agent_b", LlmClientTest.ARGS_B, undefined],
+      ], `index ${index}`);
+    }
+  }
+
+  /**
+   * A numbered call whose name is split across chunks is one call under its whole name.
+   */
+  static async testSplitName() {
+    const calls = await LlmClientTest.callsFrom([
+      LlmClientTest.piece(0, "call_a", "agent_", ""),
+      LlmClientTest.piece(0, undefined, "a", LlmClientTest.ARGS_A),
+    ]);
+    assert.deepEqual(calls, [["call_a", "agent_a", LlmClientTest.ARGS_A, undefined]]);
+  }
+
+  /**
+   * Numbered calls that start out of order come out in index order.
+   */
+  static async testOutOfOrder() {
+    const calls = await LlmClientTest.callsFrom([
+      LlmClientTest.piece(1, "call_b", "agent_b", LlmClientTest.ARGS_B),
+      LlmClientTest.piece(0, "call_a", "agent_a", LlmClientTest.ARGS_A),
+    ]);
+    assert.deepEqual(calls, [
+      ["call_a", "agent_a", LlmClientTest.ARGS_A, undefined],
+      ["call_b", "agent_b", LlmClientTest.ARGS_B, undefined],
+    ]);
+  }
+
+  /**
    * Run one chat call against a stub fetch that answers with `response`, and keep the
    * requests and the trace's updates.
    *
@@ -427,6 +586,12 @@ test("the next request sends the signature back on the call it came with", LlmCl
 test("numbered pieces of two calls are joined as before", LlmClientTest.testNumberedPieces);
 test("with no index, a piece with no id joins the call before it", LlmClientTest.testUnnumberedPiecesWithoutId);
 test("a call with no arguments goes back with \"{}\"", LlmClientTest.testCallWithNoArguments);
+test("two calls that are both numbered 0 stay two calls", LlmClientTest.testEveryCallIndexZero);
+test("two calls with index null stay two calls", LlmClientTest.testIndexNull);
+test("two Gemini calls with empty or no ids keep their own names, arguments and signatures", LlmClientTest.testCallsWithoutIds);
+test("pieces of two calls that interleave stay two calls", LlmClientTest.testInterleavedPieces);
+test("a numbered call whose name is split is one call", LlmClientTest.testSplitName);
+test("numbered calls that start out of order come out in index order", LlmClientTest.testOutOfOrder);
 test("a publisher-funded client sends no key", LlmClientTest.testFundedSendsNoKey);
 test("a plain router with no key stops before any request", LlmClientTest.testPlainRouterNeedsKey);
 test("a publisher-funded refusal is shown as written and keeps its status", LlmClientTest.testFundedRefusal);
