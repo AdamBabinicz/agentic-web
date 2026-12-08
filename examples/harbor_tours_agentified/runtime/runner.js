@@ -53,8 +53,13 @@ export function requiresThirdPartyApproval(ref, baseOrigin) {
 
 export function remoteIsInChain(ref, baseOrigin, chain = []) {
   try {
-    const parsed = parseExternalAgent(ref, baseOrigin);
-    return chain.includes(`${parsed.origin}::${parsed.agentName}`);
+    // Key the peer the way the engine keys a running network (engine.resolveRemote):
+    // the folder it is served from, then its name. Keying on the origin and the whole
+    // path misses a network that is served from a subfolder.
+    const target = new URL(ref, `${baseOrigin}/`);
+    const folder = new URL("./", target).href.replace(/\/$/, "");
+    const name = target.pathname.split("/").filter(Boolean).pop();
+    return chain.includes(`${folder}::${name}`);
   } catch {
     return false;
   }
