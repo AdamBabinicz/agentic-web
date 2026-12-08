@@ -12,6 +12,16 @@ import { remoteIsInChain } from "../../../../skills/agentify-website/runtime/run
 class CycleCheckTest {
   static SUBPATH_BASE = "https://site.example/redteam";
   static ROOT_BASE = "https://site.example";
+  static PARTNER_BASE = "https://partner.test/tours";
+
+  /**
+   * Inside a partner network, "/desk_b" is the partner's network, not one on the
+   * visitor's site.
+   */
+  static testRelativeReferenceInPartner() {
+    assert.equal(remoteIsInChain("/desk_b", CycleCheckTest.PARTNER_BASE, ["https://partner.test::desk_b"]), true);
+    assert.equal(remoteIsInChain("/desk_b", CycleCheckTest.PARTNER_BASE, [`${CycleCheckTest.ROOT_BASE}::desk_b`]), false);
+  }
 }
 
 test("a network served from a subfolder is found in the chain", () => {
@@ -40,3 +50,5 @@ test("a different network or folder is not in the chain", () => {
 test("an invalid reference is not reported as a cycle", () => {
   assert.equal(remoteIsInChain("http://", CycleCheckTest.ROOT_BASE, [`${CycleCheckTest.ROOT_BASE}::x`]), false);
 });
+
+test("inside a partner, a relative reference is read against the partner's site", CycleCheckTest.testRelativeReferenceInPartner);
