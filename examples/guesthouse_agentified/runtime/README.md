@@ -89,7 +89,10 @@ Edited files. Each one has a line near its top saying that it was changed:
   piece with an id already seen joins that call, even when pieces of two calls
   interleave. For a publisher-funded router
   it sends no key, and shows that router's plain-text refusal as written, keeping the
-  HTTP status in the trace (see "Publisher-funded router" below).
+  HTTP status in the trace (see "Publisher-funded router" below). Any other HTTP error
+  from a provider reaches the chat as a short message that says what to do, not as the
+  provider's raw reply. The trace keeps that reply, and `ui.js` shows it in the
+  ⚙ Developer log (`provider-http-error.js`).
   A tool call streamed with no arguments goes back to the model with `"{}"`, not an
   empty string, which a provider can reject as malformed JSON.
 - `model.js` adds `isPublishedModel`, the panel's model check. It ignores a `models/`
@@ -135,6 +138,10 @@ Added files:
 - `enter-key.js` tells whether Enter in the chat box sends the message. It does not while
   an input method (IME) is composing text, such as Japanese, Chinese or Korean, so the
   Enter that confirms the characters does not send a half-written message.
+- `provider-http-error.js` turns an AI provider's HTTP error into the message the chat
+  shows. It says what happened and what the visitor can do, such as "has reached its
+  limit (HTTP 429)" and where to choose another provider, then adds the first sentence of
+  the provider's own message. It leaves out HTML error pages.
 - `trusted-types.js` holds the runtime's one Trusted Types policy, `agentify-website`. It
   returns each string unchanged. That is safe because the runtime escapes every value it
   puts in its own HTML, cleans a model's HTML with `renderSafeHtml`, keeps the pages it
