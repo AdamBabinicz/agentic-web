@@ -39,11 +39,14 @@ Edited files. Each one has a line near its top saying that it was changed:
   partner's origin. Writes run in the partner's own window, where the visitor confirms
   them, so this page does not ask as well. A partner that shares none gets no note
   telling it to report a missing integration. It also adds a `render_cruse` tool for forms and tables
-  in the chat. It stops a partner agent at the step limit `engine.js` passes.
+  in the chat. It stops a partner agent at the step limit `engine.js` passes. It checks a
+  partner call's limits before the consent card, so the visitor is never asked about a
+  call that would be skipped, and a call the visitor declines does not count.
 - `engine.js` passes the page's confirmation dialog to `runner.js`. It also runs a partner
   network on the visitor's model or, when the visitor picked none, on this site's
   front-agent model, and passes this site's step limit, so a partner network cannot choose
-  what the visitor pays for.
+  what the visitor pays for. Time the visitor spends on a consent card does not count
+  against the message's 90 seconds.
 - `cruse.js` accepts CRUSE replies without code fences and merges forms from several
   agents into one. It also tells agents about the `render_cruse` tool.
 - `ui.js` shows a time picker for `format: "time"` fields and option labels from
