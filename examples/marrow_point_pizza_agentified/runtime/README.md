@@ -77,6 +77,9 @@ Edited files. Each one has a line near its top saying that it was changed:
   action marked `confirmsInWindow` shows its own confirmation in that window, so the
   bridge skips its generic dialog.
 - `actions.js` keeps an action's `confirmsInWindow` mark.
+- `hocon.js` stops with a parse error at a `}` inside an array, as when a `]` is
+  missing, instead of looping until the page runs out of memory. This covers the site's
+  own network files and the partner network files it runs.
 - `index.js` tells visitors that only actions that cannot be undone ask first, when the
   site offers `website_*` tools. Opening its "website actions connected" line lists the
   page's actions by name and marks the ones that ask first. It also finishes an
