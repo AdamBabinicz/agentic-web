@@ -2783,6 +2783,33 @@ class AgentifiedSiteTest {
     assert.equal(priced.ok, true, JSON.stringify(priced));
     assert.deepEqual(priced, await page.get("quote_stay").execute(quote));
   }
+
+  /**
+   * The chat asks for a key only when the site uses a real model, does not pay for it,
+   * and has no key. A site that pays for its router needs no key from the visitor.
+   */
+  static async testNeedsKey() {
+    assert.equal(AssistantMount.needsKey(AgentifiedSiteTest.engineWith({})), true);
+    assert.equal(AssistantMount.needsKey(AgentifiedSiteTest.engineWith({byokKey: "demo"})), true);
+    assert.equal(AssistantMount.needsKey(AgentifiedSiteTest.engineWith({byokKey: "sk-visitor-0000"})), false);
+    assert.equal(AssistantMount.needsKey(AgentifiedSiteTest.engineWith({publisherFundedLLM: true})), false);
+    assert.equal(AssistantMount.needsKey(AgentifiedSiteTest.engineWith({mockLLM: true})), false);
+  }
+
+  /**
+   * An engine stand-in with no key, a real model and no publisher funding.
+   *
+   * :param fields: The fields to change.
+   * :return: The stand-in.
+   */
+  static engineWith(fields) {
+    return {
+      mockLLM: false,
+      publisherFundedLLM: false,
+      byokKey: "",
+      ...fields,
+    };
+  }
 }
 
 test("network is valid, has no demo mode and keeps its grounding and partner rules", AgentifiedSiteTest.testNetworkIsValid);
@@ -2821,3 +2848,4 @@ test("guest details at the site's limits are accepted", AgentifiedSiteTest.testG
 test("an approved cancellation matches the page's cancel button", AgentifiedSiteTest.testCancelBookingMatchesPageButton);
 test("refused cancellations change nothing", AgentifiedSiteTest.testCancelBookingRefusalsChangeNothing);
 test("no result, refusal or dialog shows another guest's booking or private details", AgentifiedSiteTest.testNoOtherGuestsInResults);
+test("the chat asks for a key only when the site needs one from the visitor", AgentifiedSiteTest.testNeedsKey);
