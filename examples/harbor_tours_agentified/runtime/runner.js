@@ -14,6 +14,7 @@ import { actionContext, proposalRefs } from "./actions.js";
 import { parseAgentResponse, agentPresentationContext, normalizePresentation, consolidateIntakePresentations } from "./cruse.js";
 import { applyPendingSteering, runInterruptibleModelCall } from "./turn-control.js";
 import { assertModelForRouter, effectiveModel } from "./model.js";
+import { RemoteRegistry } from "./remote.js";
 
 let invocationSequence = 0;
 
@@ -53,13 +54,9 @@ export function requiresThirdPartyApproval(ref, baseOrigin) {
 
 export function remoteIsInChain(ref, baseOrigin, chain = []) {
   try {
-    // Key the peer the way the engine keys a running network (engine.resolveRemote):
-    // the folder it is served from, then its name. Keying on the origin and the whole
-    // path misses a network that is served from a subfolder.
-    const target = new URL(ref, `${baseOrigin}/`);
-    const folder = new URL("./", target).href.replace(/\/$/, "");
-    const name = target.pathname.split("/").filter(Boolean).pop();
-    return chain.includes(`${folder}::${name}`);
+    // The same key the engine gives a running network: the folder it is served from,
+    // then its name. baseOrigin is the folder of the network that lists ref.
+    return chain.includes(RemoteRegistry.peerOf(ref, baseOrigin).key);
   } catch {
     return false;
   }

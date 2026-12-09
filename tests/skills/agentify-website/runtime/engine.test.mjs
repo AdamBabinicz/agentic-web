@@ -1,7 +1,8 @@
 // Checks how the skill's runtime runs a partner network for a visitor: on the visitor's
 // model, else on the calling site's front-agent model, and within the calling site's step
 // limit. The calling site's own agents keep their models and limits. Also checks the
-// publisher-funded router (spec §4): the site pays, so it takes no visitor key.
+// publisher-funded router (spec §4): the site pays, so it takes no visitor key. And
+// checks that a relative address in a partner network points to the partner's site.
 // Run from the repository root: node --test "tests/**/*.test.mjs"
 // The sites, the router and the key are fakes behind a stub fetch. No model is called.
 import assert from "node:assert/strict";
@@ -175,6 +176,37 @@ class EngineModelTest {
   }
 
   /**
+   * A partner network that lists "/partner_more" calls its own site's second network, not
+   * a network on the visitor's site.
+   */
+  static async testPartnerRelativeAddress() {
+    const caller = FakeSites.network({}, [
+      FakeSites.agent("caller_front", [FakeSites.PARTNER_URL], {}),
+    ]);
+    const partner = FakeSites.network({}, [
+      FakeSites.agent("partner_front", ["/partner_more"], {}),
+    ]);
+    const sites = new FakeSites(caller, partner, {
+      caller_front: [FakeSites.PARTNER_TOOL],
+      partner_front: ["partner_more"],
+    });
+    // The partner publishes a second network and lets its networks call each other.
+    const manifest = FakeSites.manifest("partner_net", [FakeSites.PARTNER], FakeSites.PARTNER_ROUTER);
+    manifest.networks.push({
+      name: "partner_more",
+      hocon: "./partner_more.network.json",
+    });
+    sites.files.set(`${FakeSites.PARTNER}/agent-manifest.json`, manifest);
+    sites.files.set(`${FakeSites.PARTNER}/partner_more.network.json`, FakeSites.network({}, [
+      FakeSites.agent("more_front", [], {}),
+    ]));
+    const result = await EngineModelTest.runTurn(sites, "visitor-model");
+    assert.equal(result.text, "caller_front answer");
+    assert.equal(sites.calls("more_front"), 1, "The partner's second network did not run.");
+    assert.deepEqual(sites.unexpected, []);
+  }
+
+  /**
    * With no key, the publisher-funded router is chosen and is not called a mock. A saved
    * override that is that router stays publisher-funded.
    */
@@ -237,6 +269,7 @@ test("with no visitor model, a partner runs on the caller's front-agent model", 
 test("a model set only on the caller's front agent is passed to the partner", EngineModelTest.testAgentLevelCallerModel);
 test("a partner stops at the caller's step limit, and the caller's agents keep theirs", EngineModelTest.testPartnerStopsAtCallerSteps);
 test("a partner stops at a lower limit set on the caller's front agent", EngineModelTest.testPartnerFollowsCallerFrontLimit);
+test("a relative address in a partner network points to the partner's site", EngineModelTest.testPartnerRelativeAddress);
 test("with no key, the publisher-funded router is chosen and not called a mock", EngineModelTest.testFundedRouterWithNoKey);
 test("a visitor's own key goes to byok_router, never to the publisher-funded router", EngineModelTest.testVisitorKeyGoesToByok);
 test("only the manifest makes a router publisher-funded", EngineModelTest.testFundedNeedsTheManifest);
