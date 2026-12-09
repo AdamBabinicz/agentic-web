@@ -100,8 +100,9 @@ Edited files. Each one has a line near its top saying that it was changed:
 - `remote.js` adds `RemoteRegistry.peerOf`, which finds the network a partner address
   points to: the folder it is served from, and its name. `engine.js` and the cycle check
   in `runner.js` both use it, so they always mean the same network. A relative address,
-  such as `/other_network`, is read against the folder of the network that lists it, so
-  in a partner network it points to the partner's site, not the visitor's.
+  such as `/other_network`, is read the way a browser reads a link on the site of the
+  network that lists it, so in a partner network it points to the partner's site, not the
+  visitor's. The name is decoded, so `my%20net` finds the network `my net`.
 - `engine.js`, `ui.js` and `in-use-line.js` also support a publisher-funded router; see
   below.
 - `ui.js`, `cruse-render.js`, `discovered-actions.js`, `form-actions.js` and `sandbox.js`
